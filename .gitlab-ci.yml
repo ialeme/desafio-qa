@@ -1,0 +1,40 @@
+stages:
+  - test
+
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  PYTHONIOENCODING: "utf-8"
+
+web-checkout:
+  stage: test
+  image: python:3.12-slim
+  cache:
+    key: pip-$CI_COMMIT_REF_SLUG
+    paths:
+      - .cache/pip
+  before_script:
+    # Google Chrome estável; o Selenium Manager baixa o chromedriver compatível na execução.
+    - apt-get update -qq
+    - apt-get install -y -qq wget gnupg ca-certificates > /dev/null
+    - wget -q https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+    - apt-get install -y -qq ./google-chrome-stable_current_amd64.deb > /dev/null
+    - google-chrome --version
+    - pip install -q -r requirements.txt
+  script:
+    # --skiponfailure bug: testes com a tag "bug" documentam defeitos conhecidos.
+    # Enquanto o bug existir, aparecem como SKIP (com o motivo da falha) e não quebram
+    # a pipeline; quando o bug for corrigido, passam a aparecer como PASS.
+    - >
+      robot
+      --outputdir results
+      --xunit xunit.xml
+      --variable BROWSER:headlesschrome
+      --skiponfailure bug
+      tests/checkout.robot
+  artifacts:
+    when: always
+    expire_in: 30 days
+    paths:
+      - results/
+    reports:
+      junit: results/xunit.xml
